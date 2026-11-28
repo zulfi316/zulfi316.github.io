@@ -180,399 +180,176 @@
   <script>
     // ── Countdown ────────────────────────────────────────────────────────────
     const TARGET = new Date('2027-02-05T18:00:00+05:30');
+
     function pad(n) { return String(n).padStart(2, '0'); }
+
     function renderCountdown() {
       const el = document.getElementById('countdown');
       const diff = TARGET - Date.now();
       if (diff <= 0) {
-        el.innerHTML = ''; el.classList.add('done'); el.textContent = 'Welcome home! 🎉'; return;
+        el.innerHTML = '';
+        el.classList.add('done');
+        el.textContent = "Welcome home! 🎉";
+        return;
       }
       const days    = Math.floor(diff / 864e5);
       const hours   = Math.floor((diff % 864e5) / 36e5);
       const minutes = Math.floor((diff % 36e5)  / 6e4);
       const seconds = Math.floor((diff % 6e4)   / 1e3);
       el.innerHTML = `
-        <div class="unit"><span class="number">${days}</span><span class="unit-label">days</span></div>
+        <div class="unit">
+          <span class="number">${days}</span>
+          <span class="unit-label">days</span>
+        </div>
         <span class="separator">:</span>
-        <div class="unit"><span class="number">${pad(hours)}</span><span class="unit-label">hours</span></div>
+        <div class="unit">
+          <span class="number">${pad(hours)}</span>
+          <span class="unit-label">hours</span>
+        </div>
         <span class="separator">:</span>
-        <div class="unit"><span class="number">${pad(minutes)}</span><span class="unit-label">mins</span></div>
+        <div class="unit">
+          <span class="number">${pad(minutes)}</span>
+          <span class="unit-label">mins</span>
+        </div>
         <span class="separator">:</span>
-        <div class="unit"><span class="number">${pad(seconds)}</span><span class="unit-label">secs</span></div>`;
+        <div class="unit">
+          <span class="number">${pad(seconds)}</span>
+          <span class="unit-label">secs</span>
+        </div>
+      `;
     }
     renderCountdown();
     setInterval(renderCountdown, 1000);
 
-    // ── Traffic simulation ───────────────────────────────────────────────────
+    // ── Traffic animation ────────────────────────────────────────────────────
     const canvas = document.getElementById('bg');
     const ctx    = canvas.getContext('2d');
 
-    // Road layout (y/x as fractions of canvas dimensions)
-    const HR = [0.27, 0.65];           // horizontal road y-fractions
-    const VR = [0.18, 0.50, 0.82];    // vertical road x-fractions
-    const RW = 70;                     // road width px
-    const HALF = RW / 4;               // half-lane offset from road centre
-
-    // One curved bypass road: quadratic bezier (fractions)
-    const CRV = {
-      p0: { x: 0,    y: 0.10 },
-      p1: { x: 0.38, y: 0.88 },
-      p2: { x: 1,    y: 0.44 },
-    };
-    let curveLen = 1000; // recomputed on resize
-
-    function bPt(t, p0, p1, p2) {
-      const m = 1 - t;
-      return { x: m*m*p0.x + 2*m*t*p1.x + t*t*p2.x,
-               y: m*m*p0.y + 2*m*t*p1.y + t*t*p2.y };
+    function resize() {
+      canvas.width  = window.innerWidth;
+      canvas.height = window.innerHeight;
     }
-    function bTan(t, p0, p1, p2) {
-      const m = 1 - t;
-      return { x: 2*m*(p1.x-p0.x) + 2*t*(p2.x-p1.x),
-               y: 2*m*(p1.y-p0.y) + 2*t*(p2.y-p1.y) };
-    }
-    function computeCurveLen() {
-      const W = canvas.width, H = canvas.height;
-      const p0 = { x: CRV.p0.x*W, y: CRV.p0.y*H };
-      const p1 = { x: CRV.p1.x*W, y: CRV.p1.y*H };
-      const p2 = { x: CRV.p2.x*W, y: CRV.p2.y*H };
-      let len = 0, prev = bPt(0, p0, p1, p2);
-      for (let i = 1; i <= 60; i++) {
-        const pt = bPt(i / 60, p0, p1, p2);
-        len += Math.hypot(pt.x - prev.x, pt.y - prev.y);
-        prev = pt;
-      }
-      curveLen = len;
-    }
+    resize();
+    window.addEventListener('resize', resize);
 
-    // Traffic lights at every H×V intersection
-    const lights = HR.flatMap((yf, hi) =>
-      VR.map((xf, vi) => ({
-        xf, yf,
-        phase: (hi + vi) % 2 === 0 ? 'h' : 'v',
-        timer: Math.random() * 320,
-        cycle: 290 + Math.random() * 110,
-      }))
-    );
-
-    function updateLights() {
-      for (const L of lights) {
-        if (++L.timer >= L.cycle) { L.timer = 0; L.phase = L.phase === 'h' ? 'v' : 'h'; }
-      }
-    }
-
-    // Vehicle types: [w, h, colour, weight]
-    const VTYPES = [
-      { w: 5,  h: 9,  col: '#e8c040', wt: 0.33 }, // motorcycle / scooter
-      { w: 9,  h: 13, col: '#f0a020', wt: 0.25 }, // auto-rickshaw
-      { w: 12, h: 20, col: '#b0b8c8', wt: 0.22 }, // car
-      { w: 14, h: 28, col: '#c09060', wt: 0.12 }, // truck
-      { w: 15, h: 34, col: '#507090', wt: 0.08 }, // bus
+    // Vehicle types: [bodyW, bodyH, color, tailColor, weight]
+    const TYPES = [
+      [5,  9,  '#e8c040', '#c03010', 0.35], // motorcycle / scooter
+      [8,  9,  '#e8c040', '#c03010', 0.10], // bicycle
+      [9,  13, '#f0a020', '#c03010', 0.25], // auto-rickshaw (yellow)
+      [12, 20, '#b0b8c8', '#c03010', 0.18], // car
+      [14, 28, '#c09060', '#c03010', 0.07], // truck
+      [15, 32, '#507090', '#c03010', 0.05], // bus
     ];
+
     function pickType() {
-      let r = Math.random(), s = 0;
-      for (const t of VTYPES) { s += t.wt; if (r < s) return t; }
-      return VTYPES[0];
+      let r = Math.random(), sum = 0;
+      for (const t of TYPES) { sum += t[4]; if (r < sum) return t; }
+      return TYPES[0];
     }
 
     // DIR: 0=right 1=left 2=down 3=up
     class Vehicle {
       constructor(initial) {
-        const vt = pickType();
-        this.w = vt.w; this.h = vt.h; this.col = vt.col;
-        this.spd      = 0.5 + Math.random() * 1.7;
-        this.state    = 'moving'; // 'moving' | 'red' | 'jam'
-        this.waitLight = null;
-        this.jamTimer  = 0;
-        // how far before the stop line each vehicle halts (creates a natural queue spread)
-        this.stopGap   = 6 + Math.random() * 24;
+        const [bw, bh, col, tail] = pickType();
+        this.bw   = bw;
+        this.bh   = bh;
+        this.col  = col;
+        this.tail = tail;
+        this.dir  = Math.floor(Math.random() * 4);
+        this.spd  = 0.4 + Math.random() * 1.8;
+        this.drift = (Math.random() - 0.5) * 0.15;
+        this.stopFor = 0;
 
-        const r = Math.random();
-        if (r < 0.65) {
-          this.kind  = 'grid';
-          this.rebel = Math.random() < 0.22; // 22% run red lights
-          this._initGrid(initial);
-        } else if (r < 0.80) {
-          this.kind  = 'curve';
-          this.rebel = true; // bypass drivers don't respect grid signals
-          this._initCurve(initial);
+        if (initial) {
+          this.x = Math.random() * canvas.width;
+          this.y = Math.random() * canvas.height;
         } else {
-          this.kind  = 'chaos';
-          this.rebel = true;
-          this.dir   = Math.floor(Math.random() * 4);
-          this.drift = (Math.random() - 0.5) * 0.28;
-          if (initial) { this.x = Math.random() * canvas.width; this.y = Math.random() * canvas.height; }
-          else           this._spawnChaos();
+          this._spawnOffscreen();
         }
       }
 
-      _initGrid(initial) {
-        const isH = Math.random() < 0.5;
-        if (isH) {
-          this.roadType = 'h';
-          this.roadIdx  = Math.floor(Math.random() * HR.length);
-          const ry = HR[this.roadIdx] * canvas.height;
-          this.dir     = Math.random() < 0.5 ? 0 : 1;
-          this.lanePos = ry + (this.dir === 0 ? -HALF : HALF);
-          this.y = this.lanePos;
-          this.x = initial ? Math.random() * canvas.width
-                           : (this.dir === 0 ? -(this.h + 10) : canvas.width + this.h + 10);
-        } else {
-          this.roadType = 'v';
-          this.roadIdx  = Math.floor(Math.random() * VR.length);
-          const rx = VR[this.roadIdx] * canvas.width;
-          this.dir     = Math.random() < 0.5 ? 2 : 3;
-          this.lanePos = rx + (this.dir === 2 ? -HALF : HALF);
-          this.x = this.lanePos;
-          this.y = initial ? Math.random() * canvas.height
-                           : (this.dir === 2 ? -(this.h + 10) : canvas.height + this.h + 10);
-        }
-      }
-
-      _initCurve(initial) {
-        this.fwd = Math.random() < 0.5;
-        this.t   = initial ? Math.random() : (this.fwd ? 0 : 1);
-        this._curveAngle = 0;
-        this._syncCurvePos();
-      }
-
-      _syncCurvePos() {
-        const W = canvas.width, H = canvas.height;
-        const p0 = { x: CRV.p0.x*W, y: CRV.p0.y*H };
-        const p1 = { x: CRV.p1.x*W, y: CRV.p1.y*H };
-        const p2 = { x: CRV.p2.x*W, y: CRV.p2.y*H };
-        const pt  = bPt(this.t, p0, p1, p2);
-        const tan = bTan(this.t, p0, p1, p2);
-        this.x = pt.x; this.y = pt.y;
-        const fx = this.fwd ? tan.x : -tan.x;
-        const fy = this.fwd ? tan.y : -tan.y;
-        // atan2(x, y) gives angle from +Y axis (vehicle default facing direction)
-        this._curveAngle = Math.atan2(fx, fy);
-      }
-
-      _spawnChaos() {
-        const m = 50;
-        if (this.dir===0)      { this.x=-m;                    this.y=Math.random()*canvas.height; }
-        else if (this.dir===1) { this.x=canvas.width+m;        this.y=Math.random()*canvas.height; }
-        else if (this.dir===2) { this.x=Math.random()*canvas.width; this.y=-m; }
-        else                   { this.x=Math.random()*canvas.width; this.y=canvas.height+m; }
-      }
-
-      _nearRedLight() {
-        // Returns the first red light we're approaching, or null
-        for (const L of lights) {
-          const myPhase = this.dir < 2 ? 'h' : 'v';
-          if (L.phase === myPhase) continue; // our direction is green
-          const lx = L.xf * canvas.width, ly = L.yf * canvas.height;
-          const STOP  = RW / 2 + this.stopGap;
-          const CHECK = STOP + 48;
-          let approaching = false;
-          if (this.dir===0 && Math.abs(this.y-ly) < RW/2) approaching = lx-this.x > 0 && lx-this.x < CHECK;
-          if (this.dir===1 && Math.abs(this.y-ly) < RW/2) approaching = this.x-lx > 0 && this.x-lx < CHECK;
-          if (this.dir===2 && Math.abs(this.x-lx) < RW/2) approaching = ly-this.y > 0 && ly-this.y < CHECK;
-          if (this.dir===3 && Math.abs(this.x-lx) < RW/2) approaching = this.y-ly > 0 && this.y-ly < CHECK;
-          if (approaching) return L;
-        }
-        return null;
+      _spawnOffscreen() {
+        const margin = 40;
+        if (this.dir === 0) { this.x = -margin; this.y = Math.random() * canvas.height; }
+        else if (this.dir === 1) { this.x = canvas.width + margin; this.y = Math.random() * canvas.height; }
+        else if (this.dir === 2) { this.x = Math.random() * canvas.width; this.y = -margin; }
+        else                     { this.x = Math.random() * canvas.width; this.y = canvas.height + margin; }
       }
 
       update() {
-        // Clear jam
-        if (this.state === 'jam') {
-          if (--this.jamTimer <= 0) this.state = 'moving';
-          return;
-        }
-        // Wait at red — resume when our phase turns green
-        if (this.state === 'red') {
-          if (this.waitLight) {
-            const myPhase = this.dir < 2 ? 'h' : 'v';
-            if (this.waitLight.phase === myPhase) { this.state = 'moving'; this.waitLight = null; }
-          }
-          return;
-        }
+        if (this.stopFor > 0) { this.stopFor--; return; }
+        // Random stop (traffic jam / cow on road)
+        if (Math.random() < 0.0008) { this.stopFor = 40 + Math.random() * 100; return; }
 
-        // Curved road
-        if (this.kind === 'curve') {
-          const dt = this.spd / curveLen;
-          this.t += this.fwd ? dt : -dt;
-          if (this.t > 1 || this.t < 0) this.t = this.fwd ? 0 : 1;
-          this._syncCurvePos();
-          return;
+        if (this.dir === 0) { this.x += this.spd; this.y += this.drift; }
+        else if (this.dir === 1) { this.x -= this.spd; this.y -= this.drift; }
+        else if (this.dir === 2) { this.y += this.spd; this.x += this.drift; }
+        else                     { this.y -= this.spd; this.x -= this.drift; }
+
+        // Respawn when off-screen
+        if (this.x > canvas.width + 50 || this.x < -50 ||
+            this.y > canvas.height + 50 || this.y < -50) {
+          this.dir = Math.floor(Math.random() * 4);
+          this._spawnOffscreen();
         }
-
-        // Chaos
-        if (this.kind === 'chaos') {
-          if (this.dir===0)      { this.x+=this.spd; this.y+=this.drift; }
-          else if (this.dir===1) { this.x-=this.spd; this.y-=this.drift; }
-          else if (this.dir===2) { this.y+=this.spd; this.x+=this.drift; }
-          else                   { this.y-=this.spd; this.x-=this.drift; }
-          if (this.x>canvas.width+60||this.x<-60||this.y>canvas.height+60||this.y<-60) {
-            this.dir=Math.floor(Math.random()*4); this._spawnChaos();
-          }
-          return;
-        }
-
-        // Grid vehicle — check for red light
-        if (!this.rebel) {
-          const L = this._nearRedLight();
-          if (L) { this.state = 'red'; this.waitLight = L; return; }
-        }
-        // Random jam (cow on road, pothole avoidance, etc.)
-        if (Math.random() < 0.0004) { this.state='jam'; this.jamTimer=50+Math.random()*90; return; }
-
-        // Move and lock strictly to lane
-        if (this.dir===0)      this.x += this.spd;
-        else if (this.dir===1) this.x -= this.spd;
-        else if (this.dir===2) this.y += this.spd;
-        else                   this.y -= this.spd;
-        if (this.roadType==='h') this.y = this.lanePos;
-        else                     this.x = this.lanePos;
-
-        if (this.x>canvas.width+60||this.x<-60||this.y>canvas.height+60||this.y<-60)
-          this._initGrid(false);
       }
 
       draw() {
         ctx.save();
         ctx.translate(this.x, this.y);
-        if (this.kind === 'curve') {
-          ctx.rotate(this._curveAngle);
-        } else {
-          ctx.rotate(this.dir===0 ?  Math.PI/2 :
-                     this.dir===1 ? -Math.PI/2 :
-                     this.dir===2 ?  0 : Math.PI);
-        }
-        const hw = this.w/2, hh = this.h/2;
-        ctx.globalAlpha = 0.88;
+        // Rotate so the vehicle faces its direction of travel
+        ctx.rotate(this.dir === 0 ?  Math.PI / 2 :
+                   this.dir === 1 ? -Math.PI / 2 :
+                   this.dir === 2 ?  0 : Math.PI);
+
+        const hw = this.bw / 2, hh = this.bh / 2;
+
+        // Body
+        ctx.globalAlpha = 0.85;
         ctx.fillStyle = this.col;
-        ctx.beginPath(); ctx.roundRect(-hw, -hh, this.w, this.h, 2); ctx.fill();
+        ctx.beginPath();
+        ctx.roundRect(-hw, -hh, this.bw, this.bh, 2);
+        ctx.fill();
+
+        // Headlights (front = positive y after rotation)
         ctx.globalAlpha = 0.95;
         ctx.fillStyle = '#fffbe8';
-        ctx.fillRect(-hw+1, hh-3, 3, 2); ctx.fillRect(hw-4, hh-3, 3, 2);
-        ctx.fillStyle = '#c03010';
-        ctx.fillRect(-hw+1, -hh+1, 3, 2); ctx.fillRect(hw-4, -hh+1, 3, 2);
+        ctx.fillRect(-hw + 1, hh - 3, 3, 2);
+        ctx.fillRect(hw - 4,  hh - 3, 3, 2);
+
+        // Tail lights
+        ctx.fillStyle = this.tail;
+        ctx.fillRect(-hw + 1, -hh + 1, 3, 2);
+        ctx.fillRect(hw - 4,  -hh + 1, 3, 2);
+
         ctx.restore();
       }
     }
 
-    // ── Drawing ──────────────────────────────────────────────────────────────
-    function drawRoads() {
-      const W = canvas.width, H = canvas.height;
-
-      // Curved bypass road surface (drawn first, behind grid roads)
-      const p0 = { x: CRV.p0.x*W, y: CRV.p0.y*H };
-      const p1 = { x: CRV.p1.x*W, y: CRV.p1.y*H };
-      const p2 = { x: CRV.p2.x*W, y: CRV.p2.y*H };
-
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
-      ctx.strokeStyle = '#191008'; ctx.lineWidth = RW;
-      ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y); ctx.stroke();
-      // Curved road edge lines
-      ctx.strokeStyle = '#2a1808'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y); ctx.stroke();
-      // Curved road centre dash
-      ctx.strokeStyle = '#3a2808'; ctx.lineWidth = 1; ctx.setLineDash([10, 8]);
-      ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y); ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Grid road surfaces
-      ctx.fillStyle = '#1c1208';
-      for (const yf of HR) ctx.fillRect(0, yf*H - RW/2, W, RW);
-      for (const xf of VR) ctx.fillRect(xf*W - RW/2, 0, RW, H);
-
-      // Edge lines
-      ctx.strokeStyle = '#2e1e0a'; ctx.lineWidth = 1.5;
-      for (const yf of HR) {
-        const y = yf*H;
-        ctx.beginPath(); ctx.moveTo(0, y-RW/2); ctx.lineTo(W, y-RW/2); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(0, y+RW/2); ctx.lineTo(W, y+RW/2); ctx.stroke();
-      }
-      for (const xf of VR) {
-        const x = xf*W;
-        ctx.beginPath(); ctx.moveTo(x-RW/2, 0); ctx.lineTo(x-RW/2, H); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(x+RW/2, 0); ctx.lineTo(x+RW/2, H); ctx.stroke();
-      }
-
-      // Centre lane dividers (dashed)
-      ctx.strokeStyle = '#3e2a0a'; ctx.lineWidth = 1; ctx.setLineDash([12, 9]);
-      for (const yf of HR) {
-        const y = yf*H;
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-      }
-      for (const xf of VR) {
-        const x = xf*W;
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
-      }
-      ctx.setLineDash([]);
-
-      // Stop lines just outside each intersection
-      ctx.strokeStyle = '#50401a'; ctx.lineWidth = 2;
-      for (const L of lights) {
-        const lx = L.xf*W, ly = L.yf*H, off = RW/2 + 2;
-        ctx.beginPath(); ctx.moveTo(lx-off, ly-RW/2); ctx.lineTo(lx-off, ly+RW/2); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(lx+off, ly-RW/2); ctx.lineTo(lx+off, ly+RW/2); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(lx-RW/2, ly-off); ctx.lineTo(lx+RW/2, ly-off); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(lx-RW/2, ly+off); ctx.lineTo(lx+RW/2, ly+off); ctx.stroke();
-      }
-    }
-
-    function drawLights() {
-      for (const L of lights) {
-        const lx = L.xf*canvas.width, ly = L.yf*canvas.height;
-        // Four signal dots at the corners of the intersection box
-        const dots = [
-          { x: lx-RW/2-8, y: ly-RW/2-8, forPhase: 'h' }, // top-left    → faces H traffic
-          { x: lx+RW/2+8, y: ly+RW/2+8, forPhase: 'h' }, // bottom-right → faces H traffic
-          { x: lx+RW/2+8, y: ly-RW/2-8, forPhase: 'v' }, // top-right    → faces V traffic
-          { x: lx-RW/2-8, y: ly+RW/2+8, forPhase: 'v' }, // bottom-left  → faces V traffic
-        ];
-        for (const d of dots) {
-          const green = L.phase === d.forPhase;
-          ctx.save();
-          ctx.globalAlpha = 0.92;
-          ctx.fillStyle = '#0d0d0a';
-          ctx.beginPath(); ctx.arc(d.x, d.y, 5, 0, Math.PI*2); ctx.fill();
-          ctx.fillStyle = green ? '#28dd3a' : '#dd2820';
-          ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = green ? 9 : 7;
-          ctx.beginPath(); ctx.arc(d.x, d.y, 3, 0, Math.PI*2); ctx.fill();
-          ctx.shadowBlur = 0;
-          ctx.restore();
-        }
-      }
-    }
-
-    // Honks
+    // Honk labels
     const HONKS = ['HONK', 'BEEP', 'TOOT', 'पों!', 'ॐ'];
     const honks = [];
+
     function spawnHonk() {
-      if (Math.random() < 0.035 && honks.length < 12)
-        honks.push({ x: 20+Math.random()*(canvas.width-40), y: 20+Math.random()*(canvas.height-40),
-                     text: HONKS[Math.floor(Math.random()*HONKS.length)], life: 55, size: 9+Math.random()*7 });
+      if (Math.random() < 0.04 && honks.length < 15) {
+        honks.push({
+          x:    20 + Math.random() * (canvas.width  - 40),
+          y:    20 + Math.random() * (canvas.height - 40),
+          text: HONKS[Math.floor(Math.random() * HONKS.length)],
+          life: 55,
+          size: 9 + Math.random() * 7,
+        });
+      }
     }
 
-    // ── Init ─────────────────────────────────────────────────────────────────
-    canvas.width  = window.innerWidth;
-    canvas.height = window.innerHeight;
-    computeCurveLen();
+    // Create dense traffic
+    const vehicles = Array.from({ length: 220 }, () => new Vehicle(true));
 
-    const vehicles = Array.from({ length: 210 }, () => new Vehicle(true));
-
-    window.addEventListener('resize', () => {
-      canvas.width  = window.innerWidth;
-      canvas.height = window.innerHeight;
-      computeCurveLen();
-      vehicles.forEach((_, i) => vehicles[i] = new Vehicle(true));
-    });
-
-    // ── Frame loop ───────────────────────────────────────────────────────────
     function frame() {
-      // Motion trail fade
-      ctx.fillStyle = 'rgba(15, 10, 5, 0.42)';
+      // Dark background — slight trail effect makes motion feel denser
+      ctx.fillStyle = 'rgba(15, 10, 5, 0.45)';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      drawRoads();     // roads drawn fresh each frame so trail doesn't erode them
-      updateLights();
-      drawLights();
 
       vehicles.forEach(v => { v.update(); v.draw(); });
 
@@ -581,10 +358,11 @@
       for (let i = honks.length - 1; i >= 0; i--) {
         const h = honks[i];
         ctx.globalAlpha = (h.life / 55) * 0.8;
-        ctx.fillStyle = '#f0c060';
-        ctx.font = `bold ${h.size}px system-ui`;
+        ctx.fillStyle   = '#f0c060';
+        ctx.font        = `bold ${h.size}px system-ui`;
         ctx.fillText(h.text, h.x, h.y);
-        h.y -= 0.4; h.life--;
+        h.y  -= 0.4;
+        h.life--;
         if (h.life <= 0) honks.splice(i, 1);
       }
 
