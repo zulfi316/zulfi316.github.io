@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f0a05">
+  <title>India 2026 — Home Soon</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: #0f0a05;
+      color: #f0e8d8;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .container {
+      padding: 2rem;
+    }
+
+    .flag {
+      font-size: clamp(2.5rem, 8vw, 4rem);
+      margin-bottom: 1rem;
+      line-height: 1;
+    }
+
+    .label {
+      font-size: clamp(0.85rem, 2.5vw, 1rem);
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: #806040;
+      margin-bottom: 2.5rem;
+    }
+
+    .countdown {
+      display: flex;
+      gap: clamp(0.75rem, 3.5vw, 2.5rem);
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .number {
+      font-size: clamp(3.5rem, 13vw, 9rem);
+      font-weight: 700;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      color: #f0e8d8;
+    }
+
+    .unit-label {
+      font-size: clamp(0.6rem, 1.6vw, 0.8rem);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #50380a;
+    }
+
+    .separator {
+      font-size: clamp(2.5rem, 10vw, 7rem);
+      font-weight: 300;
+      line-height: 1;
+      color: #2a1a05;
+      align-self: flex-start;
+      padding-top: 0.05em;
+    }
+
+    .done {
+      font-size: clamp(2rem, 8vw, 5rem);
+      font-weight: 700;
+      color: #f0c060;
+    }
+
+    .achievements {
+      margin-top: 3.5rem;
+      width: min(480px, 90vw);
+      text-align: left;
+    }
+
+    .achievements summary {
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #806040;
+      user-select: none;
+    }
+
+    .achievements summary::-webkit-details-marker { display: none; }
+
+    .achievements summary .chevron {
+      display: inline-block;
+      transition: transform 0.2s ease;
+      font-style: normal;
+      color: #50380a;
+    }
+
+    .achievements[open] summary .chevron {
+      transform: rotate(90deg);
+    }
+
+    .achievements ul {
+      margin-top: 1rem;
+      padding: 0;
+      list-style: none;
+      border-top: 1px solid #2a1a05;
+    }
+
+    .achievements li {
+      padding: 0.6rem 0;
+      border-bottom: 1px solid #2a1a05;
+      font-size: 0.95rem;
+      color: #c0a878;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .achievements li::before {
+      content: '✓';
+      color: #806040;
+      font-size: 0.75rem;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="flag">🇮🇳</div>
+    <div class="label">back home in</div>
+    <div id="countdown" class="countdown"></div>
+
+    <details class="achievements">
+      <summary>
+        <span class="chevron">▶</span>
+        Wins so far
+      </summary>
+      <ul>
+        <li>Bought dishwasher</li>
+      </ul>
+    </details>
+  </div>
+
+  <script>
+    // Target: 6:00 PM IST on Feb 5 2027 (IST = UTC+05:30)
+    const TARGET = new Date('2027-02-05T18:00:00+05:30');
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+
+    function render() {
+      const el = document.getElementById('countdown');
+      const diff = TARGET - Date.now();
+
+      if (diff <= 0) {
+        el.innerHTML = '';
+        el.classList.add('done');
+        el.textContent = "Welcome home! 🎉";
+        return;
+      }
+
+      const days    = Math.floor(diff / 864e5);
+      const hours   = Math.floor((diff % 864e5) / 36e5);
+      const minutes = Math.floor((diff % 36e5)  / 6e4);
+      const seconds = Math.floor((diff % 6e4)   / 1e3);
+
+      el.innerHTML = `
+        <div class="unit">
+          <span class="number">${days}</span>
+          <span class="unit-label">days</span>
+        </div>
+        <span class="separator">:</span>
+        <div class="unit">
+          <span class="number">${pad(hours)}</span>
+          <span class="unit-label">hours</span>
+        </div>
+        <span class="separator">:</span>
+        <div class="unit">
+          <span class="number">${pad(minutes)}</span>
+          <span class="unit-label">mins</span>
+        </div>
+        <span class="separator">:</span>
+        <div class="unit">
+          <span class="number">${pad(seconds)}</span>
+          <span class="unit-label">secs</span>
+        </div>
+      `;
+    }
+
+    render();
+    setInterval(render, 1000);
+  </script>
+</body>
+</html>
