@@ -363,14 +363,6 @@
     }
 
     function drawPollution() {
-      // Haze: warm brown-grey gradient across the whole canvas
-      const haze = ctx.createLinearGradient(0, 0, 0, canvas.height);
-      haze.addColorStop(0,   'rgba(60, 35, 10, 0.18)');
-      haze.addColorStop(0.5, 'rgba(45, 25,  8, 0.08)');
-      haze.addColorStop(1,   'rgba(60, 35, 10, 0.14)');
-      ctx.fillStyle = haze;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
       // Dust particles
       for (const p of particles) {
         ctx.globalAlpha = p.a;
