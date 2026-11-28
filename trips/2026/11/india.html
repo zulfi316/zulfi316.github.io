@@ -10,17 +10,35 @@
 
     html, body {
       height: 100%;
+      overflow: hidden;
       background: #0f0a05;
-      color: #f0e8d8;
       font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+    }
+
+    .page {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
       text-align: center;
+      color: #f0e8d8;
     }
 
     .container {
-      padding: 2rem;
+      padding: 2.5rem 3rem;
+      background: rgba(15, 10, 5, 0.72);
+      border-radius: 1rem;
+      backdrop-filter: blur(3px);
     }
 
     .flag {
@@ -71,7 +89,7 @@
       font-size: clamp(2.5rem, 10vw, 7rem);
       font-weight: 300;
       line-height: 1;
-      color: #2a1a05;
+      color: #3a2510;
       align-self: flex-start;
       padding-top: 0.05em;
     }
@@ -83,8 +101,7 @@
     }
 
     .achievements {
-      margin-top: 3.5rem;
-      width: min(480px, 90vw);
+      margin-top: 2.5rem;
       text-align: left;
     }
 
@@ -140,44 +157,45 @@
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="flag">🇮🇳</div>
-    <div class="label">back home in</div>
-    <div id="countdown" class="countdown"></div>
+  <canvas id="bg"></canvas>
 
-    <details class="achievements">
-      <summary>
-        <span class="chevron">▶</span>
-        Wins so far
-      </summary>
-      <ul>
-        <li>Bought dishwasher</li>
-      </ul>
-    </details>
+  <div class="page">
+    <div class="container">
+      <div class="flag">🇮🇳</div>
+      <div class="label">back home in</div>
+      <div id="countdown" class="countdown"></div>
+
+      <details class="achievements">
+        <summary>
+          <span class="chevron">▶</span>
+          Wins so far
+        </summary>
+        <ul>
+          <li>Bought dishwasher</li>
+        </ul>
+      </details>
+    </div>
   </div>
 
   <script>
-    // Target: 6:00 PM IST on Feb 5 2027 (IST = UTC+05:30)
+    // ── Countdown ────────────────────────────────────────────────────────────
     const TARGET = new Date('2027-02-05T18:00:00+05:30');
 
     function pad(n) { return String(n).padStart(2, '0'); }
 
-    function render() {
+    function renderCountdown() {
       const el = document.getElementById('countdown');
       const diff = TARGET - Date.now();
-
       if (diff <= 0) {
         el.innerHTML = '';
         el.classList.add('done');
         el.textContent = "Welcome home! 🎉";
         return;
       }
-
       const days    = Math.floor(diff / 864e5);
       const hours   = Math.floor((diff % 864e5) / 36e5);
       const minutes = Math.floor((diff % 36e5)  / 6e4);
       const seconds = Math.floor((diff % 6e4)   / 1e3);
-
       el.innerHTML = `
         <div class="unit">
           <span class="number">${days}</span>
@@ -200,9 +218,159 @@
         </div>
       `;
     }
+    renderCountdown();
+    setInterval(renderCountdown, 1000);
 
-    render();
-    setInterval(render, 1000);
+    // ── Traffic animation ────────────────────────────────────────────────────
+    const canvas = document.getElementById('bg');
+    const ctx    = canvas.getContext('2d');
+
+    function resize() {
+      canvas.width  = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    // Vehicle types: [bodyW, bodyH, color, tailColor, weight]
+    const TYPES = [
+      [5,  9,  '#e8c040', '#c03010', 0.35], // motorcycle / scooter
+      [8,  9,  '#e8c040', '#c03010', 0.10], // bicycle
+      [9,  13, '#f0a020', '#c03010', 0.25], // auto-rickshaw (yellow)
+      [12, 20, '#b0b8c8', '#c03010', 0.18], // car
+      [14, 28, '#c09060', '#c03010', 0.07], // truck
+      [15, 32, '#507090', '#c03010', 0.05], // bus
+    ];
+
+    function pickType() {
+      let r = Math.random(), sum = 0;
+      for (const t of TYPES) { sum += t[4]; if (r < sum) return t; }
+      return TYPES[0];
+    }
+
+    // DIR: 0=right 1=left 2=down 3=up
+    class Vehicle {
+      constructor(initial) {
+        const [bw, bh, col, tail] = pickType();
+        this.bw   = bw;
+        this.bh   = bh;
+        this.col  = col;
+        this.tail = tail;
+        this.dir  = Math.floor(Math.random() * 4);
+        this.spd  = 0.4 + Math.random() * 1.8;
+        this.drift = (Math.random() - 0.5) * 0.15;
+        this.stopFor = 0;
+
+        if (initial) {
+          this.x = Math.random() * canvas.width;
+          this.y = Math.random() * canvas.height;
+        } else {
+          this._spawnOffscreen();
+        }
+      }
+
+      _spawnOffscreen() {
+        const margin = 40;
+        if (this.dir === 0) { this.x = -margin; this.y = Math.random() * canvas.height; }
+        else if (this.dir === 1) { this.x = canvas.width + margin; this.y = Math.random() * canvas.height; }
+        else if (this.dir === 2) { this.x = Math.random() * canvas.width; this.y = -margin; }
+        else                     { this.x = Math.random() * canvas.width; this.y = canvas.height + margin; }
+      }
+
+      update() {
+        if (this.stopFor > 0) { this.stopFor--; return; }
+        // Random stop (traffic jam / cow on road)
+        if (Math.random() < 0.0008) { this.stopFor = 40 + Math.random() * 100; return; }
+
+        if (this.dir === 0) { this.x += this.spd; this.y += this.drift; }
+        else if (this.dir === 1) { this.x -= this.spd; this.y -= this.drift; }
+        else if (this.dir === 2) { this.y += this.spd; this.x += this.drift; }
+        else                     { this.y -= this.spd; this.x -= this.drift; }
+
+        // Respawn when off-screen
+        if (this.x > canvas.width + 50 || this.x < -50 ||
+            this.y > canvas.height + 50 || this.y < -50) {
+          this.dir = Math.floor(Math.random() * 4);
+          this._spawnOffscreen();
+        }
+      }
+
+      draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        // Rotate so the vehicle faces its direction of travel
+        ctx.rotate(this.dir === 0 ?  Math.PI / 2 :
+                   this.dir === 1 ? -Math.PI / 2 :
+                   this.dir === 2 ?  0 : Math.PI);
+
+        const hw = this.bw / 2, hh = this.bh / 2;
+
+        // Body
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = this.col;
+        ctx.beginPath();
+        ctx.roundRect(-hw, -hh, this.bw, this.bh, 2);
+        ctx.fill();
+
+        // Headlights (front = positive y after rotation)
+        ctx.globalAlpha = 0.95;
+        ctx.fillStyle = '#fffbe8';
+        ctx.fillRect(-hw + 1, hh - 3, 3, 2);
+        ctx.fillRect(hw - 4,  hh - 3, 3, 2);
+
+        // Tail lights
+        ctx.fillStyle = this.tail;
+        ctx.fillRect(-hw + 1, -hh + 1, 3, 2);
+        ctx.fillRect(hw - 4,  -hh + 1, 3, 2);
+
+        ctx.restore();
+      }
+    }
+
+    // Honk labels
+    const HONKS = ['HONK', 'BEEP', 'TOOT', 'पों!', 'ॐ'];
+    const honks = [];
+
+    function spawnHonk() {
+      if (Math.random() < 0.04 && honks.length < 15) {
+        honks.push({
+          x:    20 + Math.random() * (canvas.width  - 40),
+          y:    20 + Math.random() * (canvas.height - 40),
+          text: HONKS[Math.floor(Math.random() * HONKS.length)],
+          life: 55,
+          size: 9 + Math.random() * 7,
+        });
+      }
+    }
+
+    // Create dense traffic
+    const vehicles = Array.from({ length: 220 }, () => new Vehicle(true));
+
+    function frame() {
+      // Dark background — slight trail effect makes motion feel denser
+      ctx.fillStyle = 'rgba(15, 10, 5, 0.45)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      vehicles.forEach(v => { v.update(); v.draw(); });
+
+      spawnHonk();
+      ctx.textAlign = 'left';
+      for (let i = honks.length - 1; i >= 0; i--) {
+        const h = honks[i];
+        ctx.globalAlpha = (h.life / 55) * 0.8;
+        ctx.fillStyle   = '#f0c060';
+        ctx.font        = `bold ${h.size}px system-ui`;
+        ctx.fillText(h.text, h.x, h.y);
+        h.y  -= 0.4;
+        h.life--;
+        if (h.life <= 0) honks.splice(i, 1);
+      }
+
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(frame);
+    }
+
+    frame();
   </script>
 </body>
 </html>
