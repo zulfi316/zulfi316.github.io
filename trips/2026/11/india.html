@@ -343,6 +343,45 @@
       }
     }
 
+    // Dust / pollution particles
+    const particles = Array.from({ length: 180 }, () => ({
+      x:    Math.random() * canvas.width,
+      y:    Math.random() * canvas.height,
+      r:    0.5 + Math.random() * 1.8,
+      vx:   (Math.random() - 0.5) * 0.18,
+      vy:  -0.05 - Math.random() * 0.12,  // drift slowly upward
+      a:    0.03 + Math.random() * 0.09,
+    }));
+
+    function updateParticles() {
+      for (const p of particles) {
+        p.x += p.vx; p.y += p.vy;
+        if (p.y < -4)              p.y = canvas.height + 4;
+        if (p.x < -4)              p.x = canvas.width + 4;
+        if (p.x > canvas.width+4)  p.x = -4;
+      }
+    }
+
+    function drawPollution() {
+      // Haze: warm brown-grey gradient across the whole canvas
+      const haze = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      haze.addColorStop(0,   'rgba(60, 35, 10, 0.18)');
+      haze.addColorStop(0.5, 'rgba(45, 25,  8, 0.08)');
+      haze.addColorStop(1,   'rgba(60, 35, 10, 0.14)');
+      ctx.fillStyle = haze;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Dust particles
+      for (const p of particles) {
+        ctx.globalAlpha = p.a;
+        ctx.fillStyle = '#c8a068';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
     // Create dense traffic
     const vehicles = Array.from({ length: 220 }, () => new Vehicle(true));
 
@@ -352,6 +391,9 @@
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       vehicles.forEach(v => { v.update(); v.draw(); });
+
+      updateParticles();
+      drawPollution();
 
       spawnHonk();
       ctx.textAlign = 'left';
