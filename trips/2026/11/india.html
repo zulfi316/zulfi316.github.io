@@ -225,12 +225,58 @@
     const canvas = document.getElementById('bg');
     const ctx    = canvas.getContext('2d');
 
+    // Road layout — fractions of canvas dimensions so they scale on resize
+    const H_ROADS = [0.28, 0.62];   // y fractions (horizontal roads)
+    const V_ROADS = [0.22, 0.58, 0.82]; // x fractions (vertical roads)
+    const ROAD_W  = 68;             // road width in px
+
     function resize() {
       canvas.width  = window.innerWidth;
       canvas.height = window.innerHeight;
     }
     resize();
-    window.addEventListener('resize', resize);
+    window.addEventListener('resize', () => {
+      resize();
+      vehicles.forEach((_, i) => vehicles[i] = new Vehicle(true));
+    });
+
+    function drawRoads() {
+      // Road surface
+      ctx.fillStyle = '#1c1208';
+      for (const yr of H_ROADS)
+        ctx.fillRect(0, yr * canvas.height - ROAD_W / 2, canvas.width, ROAD_W);
+      for (const xr of V_ROADS)
+        ctx.fillRect(xr * canvas.width - ROAD_W / 2, 0, ROAD_W, canvas.height);
+
+      // Edge lines
+      ctx.strokeStyle = '#2e1e08';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([]);
+      for (const yr of H_ROADS) {
+        const y = yr * canvas.height;
+        ctx.beginPath(); ctx.moveTo(0, y - ROAD_W / 2); ctx.lineTo(canvas.width, y - ROAD_W / 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, y + ROAD_W / 2); ctx.lineTo(canvas.width, y + ROAD_W / 2); ctx.stroke();
+      }
+      for (const xr of V_ROADS) {
+        const x = xr * canvas.width;
+        ctx.beginPath(); ctx.moveTo(x - ROAD_W / 2, 0); ctx.lineTo(x - ROAD_W / 2, canvas.height); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x + ROAD_W / 2, 0); ctx.lineTo(x + ROAD_W / 2, canvas.height); ctx.stroke();
+      }
+
+      // Centre dashed lines
+      ctx.strokeStyle = '#4a2e08';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([14, 10]);
+      for (const yr of H_ROADS) {
+        const y = yr * canvas.height;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+      }
+      for (const xr of V_ROADS) {
+        const x = xr * canvas.width;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
 
     // Vehicle types: [bodyW, bodyH, color, tailColor, weight]
     const TYPES = [
@@ -261,25 +307,35 @@
         this.drift = (Math.random() - 0.5) * 0.15;
         this.stopFor = 0;
 
+        // 65% of vehicles snap to a road lane; 35% roam freely (chaos)
+        const onRoad = Math.random() < 0.65;
+        if (onRoad) {
+          const isHoriz = this.dir < 2;
+          const roads   = isHoriz ? H_ROADS : V_ROADS;
+          const road    = roads[Math.floor(Math.random() * roads.length)];
+          const laneOff = (Math.random() - 0.5) * ROAD_W * 0.55;
+          if (isHoriz) this.snapY = road * canvas.height + laneOff;
+          else         this.snapX = road * canvas.width  + laneOff;
+        }
+
         if (initial) {
-          this.x = Math.random() * canvas.width;
-          this.y = Math.random() * canvas.height;
+          this.x = this.snapX ?? Math.random() * canvas.width;
+          this.y = this.snapY ?? Math.random() * canvas.height;
         } else {
           this._spawnOffscreen();
         }
       }
 
       _spawnOffscreen() {
-        const margin = 40;
-        if (this.dir === 0) { this.x = -margin; this.y = Math.random() * canvas.height; }
-        else if (this.dir === 1) { this.x = canvas.width + margin; this.y = Math.random() * canvas.height; }
-        else if (this.dir === 2) { this.x = Math.random() * canvas.width; this.y = -margin; }
-        else                     { this.x = Math.random() * canvas.width; this.y = canvas.height + margin; }
+        const m = 50;
+        if (this.dir === 0) { this.x = -m; this.y = this.snapY ?? Math.random() * canvas.height; }
+        else if (this.dir === 1) { this.x = canvas.width + m; this.y = this.snapY ?? Math.random() * canvas.height; }
+        else if (this.dir === 2) { this.x = this.snapX ?? Math.random() * canvas.width; this.y = -m; }
+        else                     { this.x = this.snapX ?? Math.random() * canvas.width; this.y = canvas.height + m; }
       }
 
       update() {
         if (this.stopFor > 0) { this.stopFor--; return; }
-        // Random stop (traffic jam / cow on road)
         if (Math.random() < 0.0008) { this.stopFor = 40 + Math.random() * 100; return; }
 
         if (this.dir === 0) { this.x += this.spd; this.y += this.drift; }
@@ -287,7 +343,6 @@
         else if (this.dir === 2) { this.y += this.spd; this.x += this.drift; }
         else                     { this.y -= this.spd; this.x -= this.drift; }
 
-        // Respawn when off-screen
         if (this.x > canvas.width + 50 || this.x < -50 ||
             this.y > canvas.height + 50 || this.y < -50) {
           this.dir = Math.floor(Math.random() * 4);
@@ -298,27 +353,23 @@
       draw() {
         ctx.save();
         ctx.translate(this.x, this.y);
-        // Rotate so the vehicle faces its direction of travel
         ctx.rotate(this.dir === 0 ?  Math.PI / 2 :
                    this.dir === 1 ? -Math.PI / 2 :
                    this.dir === 2 ?  0 : Math.PI);
 
         const hw = this.bw / 2, hh = this.bh / 2;
 
-        // Body
         ctx.globalAlpha = 0.85;
         ctx.fillStyle = this.col;
         ctx.beginPath();
         ctx.roundRect(-hw, -hh, this.bw, this.bh, 2);
         ctx.fill();
 
-        // Headlights (front = positive y after rotation)
         ctx.globalAlpha = 0.95;
         ctx.fillStyle = '#fffbe8';
         ctx.fillRect(-hw + 1, hh - 3, 3, 2);
         ctx.fillRect(hw - 4,  hh - 3, 3, 2);
 
-        // Tail lights
         ctx.fillStyle = this.tail;
         ctx.fillRect(-hw + 1, -hh + 1, 3, 2);
         ctx.fillRect(hw - 4,  -hh + 1, 3, 2);
@@ -343,13 +394,15 @@
       }
     }
 
-    // Create dense traffic
     const vehicles = Array.from({ length: 220 }, () => new Vehicle(true));
 
     function frame() {
-      // Dark background — slight trail effect makes motion feel denser
+      // Fade trails
       ctx.fillStyle = 'rgba(15, 10, 5, 0.45)';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Roads drawn fresh each frame so the fade doesn't erode them
+      drawRoads();
 
       vehicles.forEach(v => { v.update(); v.draw(); });
 
