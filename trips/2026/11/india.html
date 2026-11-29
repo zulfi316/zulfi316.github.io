@@ -35,9 +35,16 @@
     }
 
     .container {
-      padding: 2.5rem 3rem;
-      background: rgba(15, 10, 5, 0.72);
-      border-radius: 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.5rem;
+    }
+
+    .oval-card {
+      padding: 3.5rem 5.5rem;
+      background: rgba(15, 10, 5, 0.75);
+      border-radius: 50%;
       backdrop-filter: blur(3px);
     }
 
@@ -101,7 +108,6 @@
     }
 
     .achievements {
-      margin-top: 2.5rem;
       text-align: left;
     }
 
@@ -165,9 +171,11 @@
 
   <div class="page">
     <div class="container">
-      <div class="flag">🇮🇳 → 🇺🇸</div>
-      <div class="label">back home in</div>
-      <div id="countdown" class="countdown"></div>
+      <div class="oval-card">
+        <div class="flag">🇮🇳 → 🇺🇸</div>
+        <div class="label">back home in</div>
+        <div id="countdown" class="countdown"></div>
+      </div>
 
       <details class="achievements">
         <summary>
@@ -334,7 +342,9 @@
 
     // Honk labels
     const HONKS = ['HONK', 'BEEP', 'TOOT', 'पों!', 'ॐ'];
+    const TRAIN_HONKS = ['CHOO!', 'CHOO CHOO!', 'TOOT TOOT!'];
     const honks = [];
+    let trainHonkCooldown = 0;
 
     function spawnHonk() {
       if (Math.random() < 0.04 && honks.length < 15) {
@@ -485,12 +495,31 @@
       trainT = (trainT + 0.0008) % 1;
       drawTrackAndTrain();
 
+      // Train horn
+      if (trainHonkCooldown > 0) {
+        trainHonkCooldown--;
+      } else if (Math.random() < 0.004) {
+        const cx2 = canvas.width / 2, cy2 = canvas.height / 2;
+        const rx2 = Math.min(canvas.width * 0.46, 680);
+        const ry2 = Math.min(canvas.height * 0.40, 300);
+        const ep = trainPt(trainT, cx2, cy2, rx2, ry2);
+        honks.push({
+          x: ep.x + (Math.random() - 0.5) * 20,
+          y: ep.y - 12,
+          text: TRAIN_HONKS[Math.floor(Math.random() * TRAIN_HONKS.length)],
+          life: 70,
+          size: 10 + Math.random() * 5,
+          isTrain: true,
+        });
+        trainHonkCooldown = 200 + Math.floor(Math.random() * 350);
+      }
+
       spawnHonk();
       ctx.textAlign = 'left';
       for (let i = honks.length - 1; i >= 0; i--) {
         const h = honks[i];
-        ctx.globalAlpha = (h.life / 55) * 0.8;
-        ctx.fillStyle   = '#f0c060';
+        ctx.globalAlpha = (h.life / (h.isTrain ? 70 : 55)) * 0.85;
+        ctx.fillStyle   = h.isTrain ? '#d0eeff' : '#f0c060';
         ctx.font        = `bold ${h.size}px system-ui`;
         ctx.fillText(h.text, h.x, h.y);
         h.y  -= 0.4;
