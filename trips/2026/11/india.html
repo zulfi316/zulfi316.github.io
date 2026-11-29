@@ -398,21 +398,21 @@
     function drawTrackAndTrain() {
       const cx = canvas.width  / 2;
       const cy = canvas.height / 2;
-      const rx = Math.min(canvas.width  * 0.36, 370);
-      const ry = Math.min(canvas.height * 0.30, 215);
+      const rx = Math.min(canvas.width  * 0.46, 680);
+      const ry = Math.min(canvas.height * 0.40, 300);
 
       // Track — two subtle parallel ellipses as rails
       ctx.save();
       ctx.setLineDash([]);
       for (const off of [-3.5, 3.5]) {
-        ctx.strokeStyle = '#2c1c08';
+        ctx.strokeStyle = '#5a3a14';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.ellipse(cx, cy, rx + off, ry + off, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
-      // Sleepers (dashed arc gives a cross-tie feel without complex maths)
-      ctx.strokeStyle = '#221408';
+      // Sleepers
+      ctx.strokeStyle = '#3a2410';
       ctx.lineWidth = 5;
       ctx.setLineDash([2, 10]);
       ctx.beginPath();
@@ -434,18 +434,18 @@
         ctx.save();
         ctx.translate(pt.x, pt.y);
         ctx.rotate(ang);
-        ctx.globalAlpha = 0.92;
+        ctx.globalAlpha = 0.95;
 
         // Body
-        ctx.fillStyle = isEngine ? '#6b1414' : (i % 2 === 0 ? '#1a2d5a' : '#1e3366');
+        ctx.fillStyle = isEngine ? '#c0281a' : (i % 2 === 0 ? '#2a4a8a' : '#1e3a7a');
         ctx.beginPath();
         ctx.roundRect(-CAR_W/2, -CAR_H/2, CAR_W, CAR_H, 2);
         ctx.fill();
 
         // Windows on coaches
         if (!isEngine) {
-          ctx.fillStyle = '#8aaccc';
-          ctx.globalAlpha = 0.45;
+          ctx.fillStyle = '#a8c8e8';
+          ctx.globalAlpha = 0.55;
           for (let w = 0; w < 3; w++)
             ctx.fillRect(-CAR_W/2 + 2 + w * 4.2, -CAR_H/2 + 2, 2.8, CAR_H - 4);
         }
@@ -455,7 +455,7 @@
           ctx.globalAlpha = 0.95;
           ctx.fillStyle = '#fff8d0';
           ctx.shadowColor = '#fff8d0';
-          ctx.shadowBlur = 7;
+          ctx.shadowBlur = 10;
           ctx.fillRect(CAR_W/2 - 2.5, -1.5, 2.5, 3);
           ctx.shadowBlur = 0;
         }
