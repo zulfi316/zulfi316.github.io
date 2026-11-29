@@ -144,23 +144,19 @@
       font-size: 0.95rem;
       color: #c0a878;
       display: flex;
-      align-items: center;
-      gap: 0.6rem;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.15rem;
     }
 
     .achievements li .win-date {
-      margin-left: auto;
       font-size: 0.72rem;
-      color: #50380a;
+      color: #7a5a28;
       letter-spacing: 0.05em;
-      white-space: nowrap;
     }
 
     .achievements li::before {
-      content: '✓';
-      color: #806040;
-      font-size: 0.75rem;
-      flex-shrink: 0;
+      display: none;
     }
   </style>
 </head>
